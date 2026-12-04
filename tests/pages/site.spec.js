@@ -180,14 +180,28 @@ test("film history is discoverable and reads as one chronological article", asyn
   const years = await entries
     .locator(".cinema-timeline__date")
     .allTextContents();
-  expect(years.length).toBeGreaterThan(20);
+  expect(years.length).toBeGreaterThanOrEqual(87);
   expect(years).toContain("1895");
   expect(years).toContain("1995");
   expect(years.at(-1)).toBe("2026");
   expect(years[0]).toBe("Палеолит");
-  const numberedYears = years.slice(1).map((year) => Number(year.slice(0, 4)));
+  expect(years[1]).toBe("IV век до н. э.");
+  const numberedYears = years.slice(2).map((year) => Number(year.slice(0, 4)));
+  expect(numberedYears.every(Number.isFinite)).toBe(true);
   expect(numberedYears).toEqual([...numberedYears].sort((a, b) => a - b));
-  expect(new Set(years).size).toBe(years.length);
+  expect(years.filter((year) => year === "2016")).toHaveLength(2);
+  for (const title of [
+    "Театр в Эпидавре",
+    "Система Станиславского",
+    "Силуэты Лотты Райнигер",
+    "Клип в невесомости",
+    "Фонотека «Мосфильма»",
+    "ИИ для постпродакшена Бена Аффлека",
+  ]) {
+    await expect(
+      timeline.getByRole("heading", { name: title, exact: true }),
+    ).toBeVisible();
+  }
   const thumbnails = entries.locator(".cinema-timeline__thumbnail");
   await expect(thumbnails).toHaveCount(years.length);
   const urls = await thumbnails.evaluateAll((images) =>
@@ -236,5 +250,10 @@ test("film history is discoverable and reads as one chronological article", asyn
   await expect(
     page.getByRole("heading", { name: "A History of Cinema", level: 1 }),
   ).toBeVisible();
-  await expect(entries.last().getByRole("heading")).toContainText("Academy");
+  await expect(entries.nth(1).locator(".cinema-timeline__date")).toHaveText(
+    "4th century BCE",
+  );
+  await expect(entries.last().getByRole("heading")).toContainText(
+    "Tyter Launches",
+  );
 });

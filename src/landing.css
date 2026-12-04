@@ -1135,6 +1135,9 @@ html.site-mode body {
   line-height: 1.65;
   text-wrap: pretty;
 }
+.cinema-timeline__description + .cinema-timeline__description {
+  margin-block-start: 12px;
+}
 .cinema-timeline__sources {
   display: flex;
   flex-wrap: wrap;

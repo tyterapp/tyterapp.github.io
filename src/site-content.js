@@ -8,7 +8,7 @@ export const BLOG_ARTICLES = [
   {
     slug: "istoriya-kino",
     category: "cinema",
-    minutes: 8,
+    minutes: 18,
     title: ["История кино", "A History of Cinema"],
     summary: [
       "От первых движущихся изображений до виртуальных студий и нейросетей. Ключевые годы, когда менялось то, как кино снимают, монтируют и смотрят.",
