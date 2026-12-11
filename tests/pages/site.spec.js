@@ -2,6 +2,31 @@ import { test, expect } from "@playwright/test";
 import { parseProAccessList } from "../../src/pro-access.js";
 import { readFile } from "node:fs/promises";
 
+test("Yandex Metrika initializes once on the production home page only", async ({ page, request }) => {
+  const html = await (await request.get("/")).text();
+  const url = "https://tyter.app/?utm_source=landing-test";
+  const referrer = "https://example.org/";
+  const requests = [];
+  // Serve the built HTML under the production origin without sending a visit.
+  await page.route("**/*", route => {
+    const target = route.request().url();
+    if (target === url) return route.fulfill({ contentType: "text/html", body: html });
+    if (target.startsWith("https://mc.yandex.ru/")) requests.push(target);
+    return route.fulfill({ status: 200, contentType: "application/javascript", body: "" });
+  });
+  await page.goto(url, { referer: referrer });
+  expect(requests).toEqual(["https://mc.yandex.ru/metrika/tag.js"]);
+  expect(await page.evaluate(() => window.ym.a.map(call => Array.from(call)))).toEqual([
+    [91913661, "init", { clickmap: true, referrer, url, accurateTrackBounce: true, trackLinks: true }],
+  ]);
+  expect(html).toContain('src="https://mc.yandex.ru/watch/91913661"');
+  for (const path of ["/b/", "/blog/", "/help/", "/free/", "/pro/", "/house/v1/empty/", "/404.html"]) {
+    const response = await request.get(path);
+    expect(response.ok(), path).toBe(true);
+    expect(await response.text(), path).not.toContain("mc.yandex.ru");
+  }
+});
+
 test("landing products disclosure and PRO remain usable on narrow screens and keyboard", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");

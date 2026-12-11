@@ -1,3 +1,4 @@
+import { writeLandingMetrika } from "./landing-metrika.mjs";
 import { writeCinemaOffline } from "./cinema-offline.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -36,4 +37,5 @@ await writeFile(path.join(output, "404.html"), pageMetadata(html, "404"));
 await writeHouseSocialPages(output);
 await writeTelegramSocialPage(output);
 await writeTelegraphSocialPage(output);
+await writeLandingMetrika(output);
 console.log("Сайт готов: " + output);
