@@ -56,6 +56,34 @@ test("long draft titles leave the canvas and fullscreen controls in place", asyn
   expect(project.x + project.width).toBeLessThanOrEqual((await page.locator(".top-session").boundingBox()).x);
 });
 
+test("repeated paste keeps the fullscreen screenplay and toolbar centered", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1284 });
+  await importScript(page);
+  await page.locator(".editor-deck__expand").click();
+  const line = page.locator('[data-block-id="start"] .script-line__content');
+  const chunk = "Сценарий".repeat(5);
+  await line.click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.insertText(chunk);
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  await page.keyboard.press("Control+c");
+  await page.keyboard.press("End");
+  for (let i = 0; i < 12; i++) await page.keyboard.press("Control+v");
+  await expect(line).toHaveText(chunk.repeat(13));
+
+  for (const width of [2560, 1280]) {
+    if (width !== page.viewportSize().width) await page.setViewportSize({ width, height: 900 });
+    const pane = page.locator(".screenplay");
+    expect(await pane.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    for (const part of [".screenplay__paper", ".format-dock"]) {
+      const box = await pane.locator(part).boundingBox();
+      expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+    }
+  }
+});
+
 test("fullscreen shortcuts select just the screenplay, replace it and undo", async ({ page }) => {
   await importScript(page);
   await page.locator(".editor-deck__expand").click();
