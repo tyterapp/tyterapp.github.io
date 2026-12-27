@@ -632,3 +632,107 @@ test("a portrait image reserves the size of its final canvas card while importin
   expect(Math.abs(ready.width - pending.width)).toBeLessThan(2);
   expect(await page.getByRole("region", { name: "portrait.png" }).boundingBox()).toEqual(pendingCard);
 });
+
+test("Beta connects cards, fits the selection and restores its links", async ({ page }) => {
+  await seedCanvas(page, [
+    { id: "a", type: "note", title: "Пролог", text: "Дождь", x: -300, y: -40 },
+    { id: "b", type: "note", title: "Финал", text: "Солнце", x: 300, y: 40 },
+  ]);
+  await page.reload();
+  const cards = page.locator(".canvas-object");
+  const links = page.locator(".node-link");
+  const button = name => page.getByRole("button", { name, exact: true });
+  await expect(cards).toHaveCount(2);
+  await button("Связать карточки").click();
+  await cards.first().click();
+  await cards.last().click();
+  await expect(links).toHaveCount(1);
+  await button("Мини-карта").click();
+  await expect(page.locator(".node-map rect")).toHaveCount(3);
+  await page.keyboard.press("Control+s");
+  await expect(page.locator(".workbench__toast")).toContainText("сохранены локально");
+  await page.reload();
+  await expect(links).toHaveCount(1);
+  await links.focus();
+  await page.keyboard.press("Enter");
+  await expect(links).toHaveCount(0);
+  await cards.first().hover();
+  await cards.first().locator(".node-port").dragTo(cards.last());
+  await expect(links).toHaveCount(1);
+  await page.locator("main").click({ position: {x:100, y:380} });
+  await page.keyboard.press("Control+a");
+  await button("Выровнять по горизонтали").click();
+  await expect.poll(async () => (await cards.first().boundingBox()).y - (await cards.last().boundingBox()).y).toBe(0);
+  await page.keyboard.press("Shift+Digit2");
+  await button("Дублировать выделение").click();
+  await expect(cards).toHaveCount(4);
+  await expect(links).toHaveCount(2);
+});
+
+test("Beta links selected screenplay text to the component and comment panels", async ({ page }) => {
+  await page.goto("/beta/");
+  await page.getByRole("button", { name: "Добавить сценарий" }).click();
+  const first = page.locator(".script-line__content").first();
+  await first.click();
+  await page.keyboard.insertText("Нина");
+  await expect(first).toHaveText("Нина");
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Создать компонент из выделения" }).click();
+  await expect(page.getByLabel("Название компонента", { exact:true })).toHaveValue("Нина");
+  await page.keyboard.press("Escape");
+  await first.click();
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Комментировать выделение" }).click();
+  await expect(page.getByLabel("Новый комментарий")).toBeVisible();
+});
+
+test("Beta asks before removing a card and lets Escape cancel", async ({ page }) => {
+  await seedCanvas(page, [
+    { id:"to-keep", type:"note", title:"Финал", text:"Рассвет", x:0, y:0 },
+  ]);
+  await page.reload();
+  const remove = page.getByRole("button", { name:"Убрать с холста", exact:true });
+  const confirm = page.getByRole("button", { name:"Подтвердить удаление", exact:true });
+  await remove.click();
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await expect(page.getByLabel("Текст заметки", { exact:true })).toHaveValue("Рассвет");
+  await remove.click();
+  await confirm.click();
+  await expect(page.locator(".canvas-object")).toHaveCount(0);
+});
+
+test("Beta links to interactive Tyter UI guides and back to the editor", async ({ page }) => {
+  await page.goto("/beta/");
+  await page.locator(".project-switcher__trigger").click();
+  const guide = page.getByRole("link", { name:"Руководство Tyter UI" });
+  await expect(guide).toHaveAttribute("href", "/ds/#canvas");
+  await page.goto(await guide.getAttribute("href"));
+  await expect(page.getByRole("heading", { level:1 })).toHaveText("Холст и ноды");
+  await expect(page.getByRole("link", { name:"Открыть редактор" })).toHaveAttribute("href", "/beta/");
+  await page.goto("/ds/#library");
+  await expect(page.getByText(/TYTL/).first()).toBeVisible();
+});
+
+test("Tyter UI keeps its editor link and full controls on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 810 });
+  await page.goto("/ds/#timer");
+  await expect(page.locator(".editor-guide")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const id of ["timer", "format", "media", "storyboard"]) {
+    await page.goto("/ds/#" + id);
+    await expect(page.locator('.sidenav [aria-current="page"]')).toHaveAttribute("href", "#" + id);
+    await expect(page.locator(".topbar .source-link")).toBeVisible();
+    const strip = page.locator(".lab-strip");
+    const layout = await strip.evaluate(el => ({
+      rows: new Set([...el.children].map(button => button.getBoundingClientRect().top)).size,
+      clipped: el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth,
+    }));
+    expect(layout.clipped).toBe(false);
+    expect(layout.rows).toBeLessThanOrEqual(id === "format" ? 2 : 1);
+    const last = strip.getByRole("button").last();
+    await last.click();
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+  }
+});
