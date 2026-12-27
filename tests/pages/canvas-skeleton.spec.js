@@ -714,3 +714,25 @@ test("Beta links to interactive Tyter UI guides and back to the editor", async (
   await page.goto("/ds/#library");
   await expect(page.getByText(/TYTL/).first()).toBeVisible();
 });
+
+test("Tyter UI keeps its editor link and full controls on narrow screens", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 810 });
+  await page.goto("/ds/#timer");
+  await expect(page.locator(".editor-guide")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const id of ["timer", "format", "media", "storyboard"]) {
+    await page.goto("/ds/#" + id);
+    await expect(page.locator('.sidenav [aria-current="page"]')).toHaveAttribute("href", "#" + id);
+    await expect(page.locator(".topbar .source-link")).toBeVisible();
+    const strip = page.locator(".lab-strip");
+    const layout = await strip.evaluate(el => ({
+      rows: new Set([...el.children].map(button => button.getBoundingClientRect().top)).size,
+      clipped: el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth,
+    }));
+    expect(layout.clipped).toBe(false);
+    expect(layout.rows).toBeLessThanOrEqual(id === "format" ? 2 : 1);
+    const last = strip.getByRole("button").last();
+    await last.click();
+    await expect(last).toHaveAttribute("aria-pressed", "true");
+  }
+});
